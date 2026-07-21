@@ -850,7 +850,22 @@ if (-not [Environment]::Is64BitOperatingSystem) {
     exit 1
 }
 
-$architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+# [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture resolution
+# is unreliable on Windows PowerShell 5.1 (.NET Framework): depending on the
+# .NET servicing level and which assemblies the session has loaded, the lookup
+# can fail, and Set-StrictMode turns that into a terminating error. Use
+# environment variables instead; PROCESSOR_ARCHITEW6432 covers 32-bit
+# PowerShell hosts on 64-bit Windows.
+$rawArchitecture = if ($env:PROCESSOR_ARCHITEW6432) {
+    $env:PROCESSOR_ARCHITEW6432
+} else {
+    $env:PROCESSOR_ARCHITECTURE
+}
+$architecture = switch ($rawArchitecture) {
+    "AMD64" { "X64" }
+    "ARM64" { "Arm64" }
+    default { $rawArchitecture }
+}
 $target = $null
 $platformLabel = $null
 $npmTag = $null
